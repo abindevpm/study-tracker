@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuraStudy - Gamified Goal & Study Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Confetti Canvas for Level Ups & Task Completion -->
+  <canvas id="confetti" class="confetti-canvas"></canvas>
+
+  <!-- Error Display -->
+  <div id="errorDisplay" style="position: fixed; top: 0; left: 0; right: 0; background: red; color: white; padding: 10px; z-index: 9999; display: none;"></div>
+  <script>
+    window.onerror = function(message, source, lineno, colno, error) {
+      const errDiv = document.getElementById('errorDisplay');
+      errDiv.style.display = 'block';
+      errDiv.innerHTML += `<p>${message} at ${source}:${lineno}:${colno}</p>`;
+    };
+  </script>
+
+  <div class="app-container">
+    
+    <!-- Sidebar / Stats Column -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div class="brand-name">AuraStudy</div>
+      </div>
+
+      <!-- Gamified Profile Panel -->
+      <div class="profile-card">
+        <div class="level-badge-container">
+          <div id="levelCircle" class="level-num-circle">1</div>
+          <div class="level-info">
+            <span class="level-title">Rank Level</span>
+            <span id="levelName" class="level-status">Focus Initiate</span>
+          </div>
+        </div>
+        
+        <div class="xp-bar-container">
+          <div class="xp-stats">
+            <span>XP Progress</span>
+            <span id="xpValues">0 / 100 XP</span>
+          </div>
+          <div class="progress-track">
+            <div id="xpProgressFill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="sidebar-stats">
+        <div class="side-stat-item">
+          <div class="side-stat-label">
+            <span>🔥</span> 8h Goal Streak
+          </div>
+          <div id="streakValue" class="side-stat-value streak-active">0 Days</div>
+        </div>
+        
+        <div class="side-stat-item">
+          <div class="side-stat-label">
+            <span>⏱️</span> Study Today
+          </div>
+          <div id="studyTodayValue" class="side-stat-value">0.0h</div>
+        </div>
+
+        <div class="side-stat-item">
+          <div class="side-stat-label">
+            <span>🏆</span> Total Studied
+          </div>
+          <div id="totalStudyValue" class="side-stat-value">0.0h</div>
+        </div>
+      </div>
+
+      <!-- Sidebar Menu for Quick Scroll / Actions -->
+      <nav class="sidebar-menu">
+        <a href="#exams-section" class="menu-item active">
+          <span>🎯</span> Exam Roadmap
+        </a>
+        <a href="#logging-section" class="menu-item">
+          <span>⏱️</span> Log Study Hours
+        </a>
+        <a href="#todo-section" class="menu-item">
+          <span>📝</span> Focus Quests
+        </a>
+        <a href="#analytics-section" class="menu-item">
+          <span>📊</span> Weekly Chart
+        </a>
+      </nav>
+      
+      <!-- Reset app helper -->
+      <button id="resetAppData" class="log-manual-trigger" style="text-align: left; margin-top: auto; color: var(--text-muted);">
+        ⚠️ Reset Data
+      </button>
+    </aside>
+
+    <!-- Main Dashboard Area -->
+    <main class="main-content">
+      
+      <!-- Top header greeting -->
+      <header class="header-section" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h1 id="greetingText" class="greeting-title">Welcome back, Scholar!</h1>
+          <p id="currentDateText" class="date-subtitle">Saturday, June 20, 2026</p>
+        </div>
+        
+        <div class="header-profile-wrap" onclick="triggerProfileUpload()" title="Click to upload your own profile picture">
+          <div class="profile-avatar-container">
+            <img id="userProfilePic" src="https://api.dicebear.com/7.x/avataaars/svg?seed=AuraStudy&style=circle&backgroundColor=b6e3f4" alt="Profile">
+            <div class="profile-avatar-ring"></div>
+          </div>
+        </div>
+        <!-- Hidden file input for uploading profile picture -->
+        <input type="file" id="profilePicUpload" accept="image/*" style="display: none;">
+      </header>
+
+      <!-- Grid Row 1: Daily Study Logger & Exam Target Progress -->
+      <section class="widgets-grid">
+        
+        <!-- Widget: Study Logger & Daily Compulsory Goal -->
+        <div id="logging-section" class="card-panel primary-indicator">
+          <h2 class="card-title">
+            <span>⏱️ Daily Study Hour Log</span>
+            <span class="todo-xp-badge" style="background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.2); color: var(--primary);">+10 XP / Hour</span>
+          </h2>
+          
+          <div class="logger-container">
+            <p class="date-subtitle" style="margin-bottom: 0.75rem;">Enter how many hours you studied today to log your progress.</p>
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="studyHoursInput">Hours Studied</label>
+              <input type="number" id="studyHoursInput" class="form-input" placeholder="e.g. 2.5" min="0.1" max="24" step="0.1">
+            </div>
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="studyDateInput">Date</label>
+              <input type="date" id="studyDateInput" class="form-input">
+            </div>
+            <button id="logStudyHoursBtn" class="btn btn-primary" style="width: 100%;">Log Study Hours</button>
+            
+            <!-- Daily 8h Compulsory Target Progress -->
+            <div class="daily-target-container" style="margin-top: 1.25rem; padding: 1rem; background: rgba(0, 242, 254, 0.03); border: 1px solid rgba(0, 242, 254, 0.1); border-radius: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;">⚡ Daily Compulsory Goal</span>
+                <span id="dailyProgressText" style="font-family: var(--font-display); font-size: 0.9rem; font-weight: 800; color: var(--primary);">0.0 / 8.0h</span>
+              </div>
+              <div class="progress-track" style="height: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 5px;">
+                <div id="dailyProgressFill" class="progress-fill" style="width: 0%; background: var(--gradient-primary); border-radius: 5px;"></div>
+              </div>
+              <p id="dailyTargetStatus" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem; font-style: italic;">
+                You need 8.0 more hours to hit today's compulsory goal!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Widget: Exam Target Progress -->
+        <div id="exam-overview-section" class="card-panel warning-indicator">
+          <h2 class="card-title">
+            <span>🎯 Exam Target Progress</span>
+          </h2>
+          
+          <div class="destination-container">
+            <div class="destination-info">
+              <span class="destination-name">28 Exams Challenge</span>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem;">
+                <span class="destination-target-pill" id="examsPassedPill">Passed: 12 / 28</span>
+                <span class="destination-target-pill" id="examsRemainingPill" style="background: rgba(255, 23, 68, 0.08); border-color: rgba(255, 23, 68, 0.2); color: var(--accent-danger);">16 Remaining</span>
+              </div>
+            </div>
+            
+            <div class="destination-progress">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="date-subtitle">Overall Pass Rate</span>
+                <span id="examsPercentage" class="dest-perc">42.8%</span>
+              </div>
+              
+              <div class="progress-track" style="height: 12px; margin: 0.5rem 0;">
+                <div id="examsProgressFill" class="progress-fill" style="background: var(--gradient-warning); box-shadow: 0 0 10px rgba(242, 169, 0, 0.4); width: 42.8%;"></div>
+              </div>
+              
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);">
+                <span id="currentGoalText">Current Goal: Pass Exam 13</span>
+                <span id="rewardsUnlockedCount">12 Rewards Earned</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grid Row 2: 28 Exams Roadmap -->
+      <section id="exams-section" class="card-panel success-indicator">
+        <h2 class="card-title">
+          <span>🗺️ 28 Exams Roadmap</span>
+          <span class="todo-xp-badge" id="roadmapTargetBadge" style="background: rgba(0, 230, 118, 0.08); border-color: rgba(0, 230, 118, 0.2); color: var(--accent-success);">Target: Exam 13</span>
+        </h2>
+        
+        <div class="exams-dashboard-layout">
+          <!-- Left side: The Grid of 28 exams -->
+          <div class="exams-grid-container">
+            <div id="examsGrid" class="exams-roadmap-grid">
+              <!-- 28 nodes dynamically generated -->
+            </div>
+          </div>
+          
+          <!-- Right side: Active Exam action card & reward configurations -->
+          <div class="active-exam-card">
+            <div class="active-exam-header">
+              <div class="active-exam-badge">NEXT QUEST</div>
+              <h3 id="activeExamTitle" class="active-exam-name">Exam 13</h3>
+              <p class="date-subtitle">Unlock your next reward by passing this exam!</p>
+            </div>
+            
+            <div class="active-exam-reward-preview">
+              <div class="reward-icon">🎁</div>
+              <div class="reward-info">
+                <span class="reward-label">Unlocked Reward:</span>
+                <span id="activeExamReward" class="reward-value">Loading next reward...</span>
+              </div>
+            </div>
+            
+            <button id="passActiveExamBtn" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1.1rem; box-shadow: 0 4px 20px rgba(0, 230, 118, 0.3); display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+              🏆 Mark as Passed & Claim Reward!
+            </button>
+            
+            <div class="reward-pool-settings" style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+              <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.5rem;">Configure Rewards Pool</h4>
+              <div style="display: flex; gap: 0.5rem;">
+                <input type="text" id="newRewardInput" class="form-input" placeholder="Add custom reward (e.g. Cinema trip)..." style="flex: 1; padding: 0.5rem 0.75rem; font-size: 0.8rem;">
+                <button id="addRewardBtn" class="btn" style="padding: 0.5rem 1rem; font-size: 0.8rem;">Add</button>
+              </div>
+              <div id="rewardPoolList" class="reward-pool-chips" style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem;">
+                <!-- Reward chips will be injected here -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grid Row 3: Daily Quests (Todo) & Progress Analysis (Charts) -->
+      <section class="dashboard-grid-3x">
+        
+        <!-- Widget: Todo List / Quests -->
+        <div id="todo-section" class="card-panel success-indicator">
+          <h2 class="card-title">
+            <span>📝 Focus Quests & Study Tasks</span>
+            <span class="todo-xp-badge" style="background: rgba(0, 230, 118, 0.08); border-color: rgba(0, 230, 118, 0.2); color: var(--accent-success);">Daily Tasks</span>
+          </h2>
+          
+          <div class="todo-input-row">
+            <input type="text" id="todoInput" class="form-input" style="flex: 1;" placeholder="Add a focus quest (e.g. Read Chapter 4)...">
+            <select id="todoPriority" class="form-input" style="width: auto; cursor: pointer;">
+              <option value="low">Easy (+5 XP)</option>
+              <option value="medium" selected>Medium (+10 XP)</option>
+              <option value="high">Hard (+20 XP)</option>
+            </select>
+            <button id="addTodoBtn" class="btn btn-primary" style="padding: 0.75rem 1rem;">Add</button>
+          </div>
+          
+          <div class="custom-scroll">
+            <div id="todoList" class="todo-list-container">
+              <!-- Todo items will be injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Widget: Daily Study Topics Planner -->
+        <div id="topics-section" class="card-panel primary-indicator">
+          <h2 class="card-title">
+            <span>📚 Daily Study Topics</span>
+            <span class="todo-xp-badge" style="background: rgba(0, 242, 254, 0.08); border-color: rgba(0, 242, 254, 0.2); color: var(--primary);">Topics Planner</span>
+          </h2>
+          
+          <div class="todo-input-row">
+            <input type="text" id="topicInput" class="form-input" style="flex: 1;" placeholder="Enter topic to study (e.g. Integration, Magnetism)..." onkeypress="if(event.key==='Enter')addTopic()">
+            <button id="addTopicBtn" class="btn btn-primary" style="padding: 0.75rem 1rem;" onclick="addTopic()">Add Topic</button>
+          </div>
+          
+          <div class="custom-scroll">
+            <div id="topicsList" class="todo-list-container">
+              <!-- Topics will be injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Widget: Analytics -->
+        <div id="analytics-section" class="card-panel">
+          <h2 class="card-title">
+            <span>📊 Weekly Study Log</span>
+            <span class="date-subtitle" id="weeklyStatsSub">Target: 15h this week</span>
+          </h2>
+          
+          <div class="chart-container">
+            <!-- Weekly total banner -->
+            <div id="weeklyTotalBanner" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem; background: rgba(0, 242, 254, 0.03); padding: 0.75rem 1rem; border-radius: 12px; border-left: 4px solid var(--primary); display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(0, 242, 254, 0.08);">
+              <span>This week you studied:</span>
+              <span id="weeklyTotalHoursText" style="color: var(--primary); font-family: var(--font-display); font-size: 1.25rem; font-weight: 800;">0.0 hours</span>
+            </div>
+
+            <div class="chart-header">
+              <span class="date-subtitle">Hours studied per day (past 7 days)</span>
+              <button id="quickLogHoursBtn" class="log-manual-trigger" style="display: none;">Quick Log Hours</button>
+            </div>
+            
+            <div id="weeklyChart" class="chart-bars">
+              <!-- Columns loaded programmatically -->
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Mon</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Tue</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Wed</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Thu</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Fri</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Sat</div>
+              </div>
+              <div class="chart-col">
+                <div class="chart-value-popup">0.0h</div>
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar-fill" style="height: 0%;"></div>
+                </div>
+                <div class="chart-day">Sun</div>
+              </div>
+            </div>
+
+            <!-- Manual Log input overlay (collapsible) -->
+            <div id="quickLogPanel" style="display: none; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 1rem; border-radius: 12px;">
+              <p class="date-subtitle" style="margin-bottom: 0.5rem;">Enter study duration to log manually:</p>
+              <div class="quick-log-row">
+                <input type="number" id="manualLogHours" class="form-input" placeholder="Hours" min="0.1" step="0.1" style="flex: 1;">
+                <input type="date" id="manualLogDate" class="form-input" style="width: auto;">
+                <button id="submitManualLogBtn" class="btn btn-primary">Log</button>
+              </div>
+            </div>
+            
+            <!-- Weekly goals status list -->
+            <div class="weekly-goals-status" style="margin-top: 1.25rem; padding: 0.75rem 1rem; background: rgba(255, 255, 255, 0.015); border-radius: 12px; border: 1px solid rgba(255,255,255,0.04);">
+              <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); display: block; margin-bottom: 0.5rem; letter-spacing: 0.5px;">Daily 8h Target Streak:</span>
+              <div id="weeklyGoalsList" style="display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                <!-- Will render Mon ❌, Tue ❌... -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 4: Achievements -->
+      <section class="card-panel">
+        <h2 class="card-title">
+          <span>🏆 Achievements & Badges</span>
+          <span id="badgeCounter" class="todo-xp-badge" style="background: rgba(255, 179, 0, 0.08); border-color: rgba(255, 179, 0, 0.2); color: var(--accent-warning);">0/6 Unlocked</span>
+        </h2>
+        
+        <div class="achievements-grid" id="achievementsGrid">
+          <!-- Badges dynamically rendered here -->
+        </div>
+      </section>
+
+      <!-- Footer: Motivational Quote -->
+      <footer class="quote-banner">
+        <span class="quote-text" id="quoteText">"Your destination is not a place, but a new way of seeing things."</span>
+        <span class="quote-author" id="quoteAuthor">― Henry Miller</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- Toast Element -->
+  <div id="toast" class="toast">
+    <span id="toastIcon">🎉</span>
+    <span id="toastMessage">Quest Complete! +10 XP</span>
+  </div>
+
+  <!-- Celebration Reward Modal -->
+  <div id="celebrationModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-sparkles">✨ 🎉 ✨</div>
+      <h2 class="modal-title">EXAM PASSED!</h2>
+      <p class="modal-subtitle">Congratulations! You successfully cleared</p>
+      <div id="modalExamName" class="modal-exam-highlight">Exam 13</div>
+      
+      <div class="modal-reward-box">
+        <span class="reward-unlocked-title">🌟 YOUR REWARD 🌟</span>
+        <span id="modalRewardText" class="reward-unlocked-value">1 Hour of Gaming!</span>
+      </div>
+      
+      <div style="margin-top: 1.5rem; color: var(--accent-warning); font-weight: 700; font-size: 1.1rem;">
+        +100 XP Earned! ⚡
+      </div>
+      
+      <button id="closeModalBtn" class="btn btn-primary" style="margin-top: 2rem; width: 100%; padding: 0.9rem;">
+        Awesome, Keep Going! 🚀
+      </button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
